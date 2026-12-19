@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["mcp[cli]>=2.0", "httpx>=0.27"]
+# dependencies = ["mcp[cli]>=2.0", "httpx>=0.27", "truststore>=0.9"]
 # ///
 """
 papers MCP server for the phd-apply plugin.
@@ -15,8 +15,15 @@ Inspect it in a browser:     uv run mcp dev servers/papers_server.py
 
 from __future__ import annotations
 
+import functools
 import os
 import xml.etree.ElementTree as ET
+
+# Use the operating system's certificate store (Windows / macOS keychain).
+# Needed on company laptops where a security proxy re-signs HTTPS traffic:
+# the browser trusts the company certificate, plain Python does not.
+import truststore
+truststore.inject_into_ssl()
 
 import httpx
 from mcp.server.mcpserver import MCPServer  # MCP Python SDK 2.x (was FastMCP in 1.x)
@@ -75,11 +82,27 @@ async def _get(url: str, params: dict) -> dict:
         return r.json()
 
 
+def _friendly_errors(fn):
+    """Return the real error to Claude instead of a bare 'Error executing tool'."""
+    @functools.wraps(fn)
+    async def wrapper(*args, **kwargs):
+        try:
+            return await fn(*args, **kwargs)
+        except httpx.HTTPStatusError as e:
+            return {"error": f"HTTP {e.response.status_code} from {e.request.url.host}",
+                    "detail": e.response.text[:300]}
+        except httpx.HTTPError as e:
+            return {"error": f"{type(e).__name__}: {e}",
+                    "hint": "Network problem: check internet, company proxy/VPN, or certificates."}
+    return wrapper
+
+
 # ---------- tools ----------
 
 @mcp.tool()
+@_friendly_errors
 async def search_papers(query: str, from_year: int | None = None, limit: int = 10,
-                        sort: str = "relevance") -> list[dict]:
+                        sort: str = "relevance") -> list[dict] | dict:
     """Search published papers (OpenAlex, ~250M works) by topic.
 
     Args:
@@ -100,6 +123,7 @@ async def search_papers(query: str, from_year: int | None = None, limit: int = 1
 
 
 @mcp.tool()
+@_friendly_errors
 async def get_paper(identifier: str) -> dict:
     """Get full details and abstract for ONE paper.
 
@@ -122,7 +146,8 @@ async def get_paper(identifier: str) -> dict:
 
 
 @mcp.tool()
-async def find_researcher(name: str, institution_hint: str = "") -> list[dict]:
+@_friendly_errors
+async def find_researcher(name: str, institution_hint: str = "") -> list[dict] | dict:
     """Find a professor / researcher and their OpenAlex author id.
 
     Args:
@@ -149,8 +174,9 @@ async def find_researcher(name: str, institution_hint: str = "") -> list[dict]:
 
 
 @mcp.tool()
+@_friendly_errors
 async def researcher_papers(author_id: str, from_year: int | None = None,
-                            limit: int = 15, sort: str = "recent") -> list[dict]:
+                            limit: int = 15, sort: str = "recent") -> list[dict] | dict:
     """List a researcher's papers (use find_researcher first to get author_id).
 
     Args:
@@ -169,7 +195,8 @@ async def researcher_papers(author_id: str, from_year: int | None = None,
 
 
 @mcp.tool()
-async def search_arxiv(query: str, limit: int = 10) -> list[dict]:
+@_friendly_errors
+async def search_arxiv(query: str, limit: int = 10) -> list[dict] | dict:
     """Search arXiv preprints, newest first. Use for very recent work
     (last ~6 months) that journals and OpenAlex may not have yet.
 
