@@ -1,0 +1,10 @@
+{
+  "name": "phd-apply",
+  "version": "0.1.0",
+  "description": "PhD application assistant: research supervisors, review literature with real citations, tailor applications and write essays in Akhil's own voice.",
+  "author": {
+    "name": "Akhil Ajith Nair",
+    "email": "akhilajith7571@gmail.com"
+  },
+  "keywords": ["phd", "applications", "literature-review", "essays"]
+}

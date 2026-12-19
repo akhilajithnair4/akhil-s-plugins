@@ -1,0 +1,12 @@
+{
+  "name": "akhil-plugins",
+  "description": "Akhil's Claude plugins",
+  "owner": { "name": "Akhil Ajith Nair" },
+  "plugins": [
+    {
+      "name": "phd-apply",
+      "source": "./plugins/phd-apply",
+      "description": "PhD applications: supervisor research, literature review with real citations, tailored essays"
+    }
+  ]
+}

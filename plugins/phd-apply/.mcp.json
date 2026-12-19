@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "papers": {
+      "command": "uv",
+      "args": ["run", "${CLAUDE_PLUGIN_ROOT}/servers/papers_server.py"],
+      "env": {
+        "OPENALEX_EMAIL": "akhilajith7571@gmail.com"
+      }
+    }
+  }
+}
